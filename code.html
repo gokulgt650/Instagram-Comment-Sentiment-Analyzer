@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Instagram Comment Sentiment Analyzer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .sentiment-positive {
+            background-color: rgba(74, 222, 128, 0.2);
+            border-left: 4px solid #4ade80;
+        }
+        
+        .sentiment-negative {
+            background-color: rgba(248, 113, 113, 0.2);
+            border-left: 4px solid #f87171;
+        }
+        
+        .sentiment-neutral {
+            background-color: rgba(156, 163, 175, 0.2);
+            border-left: 4px solid #9ca3af;
+        }
+        
+        #commentContainer {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        
+        .transition-all {
+            transition: all 0.3s ease;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="text-center mb-10 fade-in">
+            <img src="https://placehold.co/800x200" alt="Instagram comment analyzer banner showing a smartphone displaying Instagram comments with positive and negative sentiment indicators" class="mx-auto mb-6 rounded-lg shadow-lg" />
+            <h1 class="text-4xl font-bold text-gray-800 mb-3">Instagram Comment Sentiment Analyzer</h1>
+            <p class="text-gray-600 text-lg max-w-2xl mx-auto">Upload your Instagram post data in JSON format to analyze positive and negative comments</p>
+        </div>
+        
+        <div class="bg-white rounded-xl shadow-md p-6 mb-8 fade-in transition-all hover:shadow-lg">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">Upload Your Data</h2>
+            <div class="flex flex-col sm:flex-row gap-4 items-center">
+                <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 w-full sm:w-3/4">
+                    <input type="file" id="jsonFile" accept=".json" class="hidden">
+                    <div class="text-center">
+                        <button onclick="document.getElementById('jsonFile').click()" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-6 rounded-lg transition-all">
+                            Choose JSON File
+                        </button>
+                        <p class="text-gray-500 mt-2">File selected: <span id="fileName" class="font-medium">None</span></p>
+                        <p class="text-sm text-gray-400 mt-2">Expected format: JSON containing Instagram post/comments data</p>
+                    </div>
+                </div>
+                <div class="w-full sm:w-1/4">
+                    <button id="analyzeBtn" class="bg-green-500 hover:bg-green-600 text-white font-medium py-3 px-6 rounded-lg w-full transition-all opacity-50 cursor-not-allowed" disabled>
+                        Analyze Comments
+                    </button>
+                </div>
+            </div>
+            
+            <div id="jsonFormat" class="mt-6 hidden">
+                <div class="bg-gray-100 p-4 rounded-lg">
+                    <h3 class="font-medium text-gray-800 mb-2">Expected JSON Structure:</h3>
+                    <pre class="bg-gray-200 p-3 rounded text-sm overflow-x-auto">
+{
+    "post": {
+        "id": "post_id",
+        "caption": "Post caption...",
+        "comments": [
+            {
+                "id": "comment_id",
+                "text": "Comment text...",
+                "username": "commenter_username",
+                "timestamp": "2023-01-01T00:00:00Z"
+            }
+        ]
+    }
+}</pre>
+                    <p class="text-sm text-gray-600 mt-2">Note: The analyzer will work with any JSON structure as long as each comment has a "text" property.</p>
+                </div>
+            </div>
+        </div>
+        
+        <div id="resultsSection" class="hidden fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                <div class="bg-white rounded-xl shadow-md p-6">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-3">Results Summary</h3>
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-gray-600">Total Comments:</span>
+                        <span id="totalComments" class="font-medium">0</span>
+                    </div>
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-green-600">Positive Comments:</span>
+                        <span id="positiveComments" class="font-medium text-green-600">0</span>
+                    </div>
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-red-600">Negative Comments:</span>
+                        <span id="negativeComments" class="font-medium text-red-600">0</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-gray-600">Neutral Comments:</span>
+                        <span id="neutralComments" class="font-medium">0</span>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-xl shadow-md p-6 lg:col-span-2">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-3">Sentiment Distribution</h3>
+                    <div class="h-48 flex items-end gap-2">
+                        <div id="positiveBar" class="bg-green-500 flex-1 rounded-t-sm transition-all" style="height: 0;"></div>
+                        <div id="neutralBar" class="bg-gray-400 flex-1 rounded-t-sm transition-all" style="height: 0;"></div>
+                        <div id="negativeBar" class="bg-red-500 flex-1 rounded-t-sm transition-all" style="height: 0;"></div>
+                    </div>
+                    <div class="flex justify-between mt-4 text-sm text-gray-600">
+                        <span>Positive</span>
+                        <span>Neutral</span>
+                        <span>Negative</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">Comments Analysis</h3>
+                <div class="flex flex-wrap gap-4 mb-4">
+                    <button id="filterAll" class="bg-blue-500 text-white px-4 py-2 rounded-lg transition-all">
+                        All Comments
+                    </button>
+                    <button id="filterPositive" class="bg-green-500 text-white px-4 py-2 rounded-lg transition-all">
+                        Positive Only
+                    </button>
+                    <button id="filterNegative" class="bg-red-500 text-white px-4 py-2 rounded-lg transition-all">
+                        Negative Only
+                    </button>
+                    <button id="filterNeutral" class="bg-gray-500 text-white px-4 py-2 rounded-lg transition-all">
+                        Neutral Only
+                    </button>
+                </div>
+                
+                <div id="commentContainer" class="space-y-3">
+                    <!-- Comments will be displayed here -->
+                </div>
+            </div>
+            
+            <div class="text-center">
+                <button id="exportBtn" class="bg-purple-500 hover:bg-purple-600 text-white font-medium py-2 px-6 rounded-lg transition-all inline-flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                    Export Results
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sentiment analysis words lists
+        const positiveWords = [
+            'love', 'amazing', 'great', 'awesome', 'wow', 'perfect', 'beautiful', 
+            'fantastic', 'brilliant', 'excellent', 'super', 'cool', 'nice', 'good', 
+            'happy', 'joy', 'wonderful', 'best', 'favorite', 'outstanding', 'fabulous',
+            'incredible', 'impressive', 'smile', 'amused', 'delight', 'joyful'
+        ];
+        
+        const negativeWords = [
+            'hate', 'awful', 'terrible', 'bad', 'worst', 'ugly', 'disappointing',
+            'poor', 'sad', 'angry', 'annoying', 'frustrating', 'horrible', 'lame',
+            'boring', 'ridiculous', 'stupid', 'dumb', 'gross', 'disgusting', 'pathetic',
+            'waste', 'regret', 'unhappy', 'dislike', 'tragic', 'awful', 'crap'
+        ];
+        
+        // DOM elements
+        const jsonFileInput = document.getElementById('jsonFile');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const fileNameSpan = document.getElementById('fileName');
+        const resultsSection = document.getElementById('resultsSection');
+        const jsonFormatDiv = document.getElementById('jsonFormat');
+        const commentContainer = document.getElementById('commentContainer');
+        const totalCommentsSpan = document.getElementById('totalComments');
+        const positiveCommentsSpan = document.getElementById('positiveComments');
+        const negativeCommentsSpan = document.getElementById('negativeComments');
+        const neutralCommentsSpan = document.getElementById('neutralComments');
+        const positiveBar = document.getElementById('positiveBar');
+        const neutralBar = document.getElementById('neutralBar');
+        const negativeBar = document.getElementById('negativeBar');
+        const filterAll = document.getElementById('filterAll');
+        const filterPositive = document.getElementById('filterPositive');
+        const filterNegative = document.getElementById('filterNegative');
+        const filterNeutral = document.getElementById('filterNeutral');
+        const exportBtn = document.getElementById('exportBtn');
+        
+        // Global variables
+        let commentsData = [];
+        let currentFilter = 'all';
+        
+        // Event listeners
+        jsonFileInput.addEventListener('change', handleFileSelect);
+        analyzeBtn.addEventListener('click', analyzeComments);
+        filterAll.addEventListener('click', () => filterComments('all'));
+        filterPositive.addEventListener('click', () => filterComments('positive'));
+        filterNegative.addEventListener('click', () => filterComments('negative'));
+        filterNeutral.addEventListener('click', () => filterComments('neutral'));
+        exportBtn.addEventListener('click', exportResults);
+        
+        // File selection handler
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file && file.type === 'application/json') {
+                fileNameSpan.textContent = file.name;
+                analyzeBtn.disabled = false;
+                analyzeBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                jsonFormatDiv.classList.remove('hidden');
+            } else {
+                fileNameSpan.textContent = 'None';
+                analyzeBtn.disabled = true;
+                analyzeBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                jsonFormatDiv.classList.add('hidden');
+                alert('Please select a valid JSON file');
+            }
+        }
+        
+        // Analyze comments function
+        function analyzeComments() {
+            const file = jsonFileInput.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    commentsData = extractComments(data);
+                    
+                    // Analyze each comment
+                    commentsData.forEach(comment => {
+                        comment.sentiment = analyzeSentiment(comment.text);
+                    });
+                    
+                    displayResults();
+                } catch (error) {
+                    alert('Error parsing JSON file: ' + error.message);
+                }
+            };
+            reader.readAsText(file);
+        }
+        
+        // Extract comments from JSON data (supports multiple structures)
+        function extractComments(data) {
+            let comments = [];
+            
+            // Try different possible structures
+            if (data.post && Array.isArray(data.post.comments)) {
+                // Standard Instagram structure
+                comments = data.post.comments;
+            } else if (Array.isArray(data.comments)) {
+                // Alternative structure with direct comments array
+                comments = data.comments;
+            } else if (Array.isArray(data)) {
+                // If the file is an array of comments directly
+                comments = data;
+            } else {
+                throw new Error('Could not find comments array in the JSON structure');
+            }
+            
+            return comments.map(comment => ({
+                id: comment.id || Math.random().toString(36).substring(2, 9),
+                text: comment.text || '',
+                username: comment.username || 'unknown',
+                timestamp: comment.timestamp || new Date().toISOString(),
+                sentiment: 'neutral'
+            }));
+        }
+        
+        // Sentiment analysis function
+        function analyzeSentiment(text) {
+            if (!text || typeof text !== 'string') return 'neutral';
+            
+            text = text.toLowerCase();
+            let positiveCount = 0;
+            let negativeCount = 0;
+            
+            positiveWords.forEach(word => {
+                if (text.includes(word)) positiveCount++;
+            });
+            
+            negativeWords.forEach(word => {
+                if (text.includes(word)) negativeCount++;
+            });
+            
+            // Emojis (simple check)
+            const emojiRegex = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu;
+            const emojiMatches = text.match(emojiRegex) || [];
+            
+            emojiMatches.forEach(emoji => {
+                if (['😀', '😂', '😊', '❤️', '👍', '😍'].includes(emoji)) {
+                    positiveCount++;
+                } else if (['😠', '👎', '😢', '💩', '🤮'].includes(emoji)) {
+                    negativeCount++;
+                }
+            });
+            
+            // Additional checks for negations (e.g., "not good")
+            if (
+                (text.includes('not ') && positiveCount > 0) ||
+                (text.includes('no ') && positiveCount > 0)
+            ) {
+                positiveCount -= 2;
+                negativeCount += 1;
+            }
+            
+            if (positiveCount > negativeCount + 2) {
+                return 'positive';
+            } else if (negativeCount > positiveCount + 2) {
+                return 'negative';
+            } else {
+                return 'neutral';
+            }
+        }
+        
+        // Display results function
+        function displayResults() {
+            const total = commentsData.length;
+            const positive = commentsData.filter(c => c.sentiment === 'positive').length;
+            const negative = commentsData.filter(c => c.sentiment === 'negative').length;
+            const neutral = commentsData.filter(c => c.sentiment === 'neutral').length;
+            
+            // Update summary
+            totalCommentsSpan.textContent = total;
+            positiveCommentsSpan.textContent = positive;
+            negativeCommentsSpan.textContent = negative;
+            neutralCommentsSpan.textContent = neutral;
+            
+            // Update bar chart
+            const maxHeight = Math.max(positive, negative, neutral);
+            const scale = 150 / (maxHeight || 1);
+            
+            positiveBar.style.height = `${positive * scale}px`;
+            neutralBar.style.height = `${neutral * scale}px`;
+            negativeBar.style.height = `${negative * scale}px`;
+            
+            // Display results section
+            resultsSection.classList.remove('hidden');
+            
+            // Display all comments initially
+            filterComments('all');
+        }
+        
+        // Filter comments function
+        function filterComments(filter) {
+            currentFilter = filter;
+            
+            // Update button states
+            [filterAll, filterPositive, filterNegative, filterNeutral].forEach(btn => {
+                btn.classList.remove('bg-blue-500', 'bg-green-500', 'bg-red-500', 'bg-gray-500');
+                btn.classList.add('bg-gray-300');
+            });
+            
+            switch(filter) {
+                case 'all':
+                    filterAll.classList.remove('bg-gray-300');
+                    filterAll.classList.add('bg-blue-500');
+                    break;
+                case 'positive':
+                    filterPositive.classList.remove('bg-gray-300');
+                    filterPositive.classList.add('bg-green-500');
+                    break;
+                case 'negative':
+                    filterNegative.classList.remove('bg-gray-300');
+                    filterNegative.classList.add('bg-red-500');
+                    break;
+                case 'neutral':
+                    filterNeutral.classList.remove('bg-gray-300');
+                    filterNeutral.classList.add('bg-gray-500');
+                    break;
+            }
+            
+            // Filter comments
+            let filteredComments = commentsData;
+            if (filter !== 'all') {
+                filteredComments = commentsData.filter(c => c.sentiment === filter);
+            }
+            
+            // Display filtered comments
+            commentContainer.innerHTML = '';
+            filteredComments.forEach(comment => {
+                const commentElement = document.createElement('div');
+                commentElement.className = `p-4 rounded-lg transition-all fade-in ${getSentimentClass(comment.sentiment)}`;
+                
+                const usernameElement = document.createElement('div');
+                usernameElement.className = 'font-medium text-gray-800 mb-1 flex items-center';
+                
+                // Generate a simple avatar based on username
+                const avatarColors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-yellow-500', 'bg-pink-500'];
+                const colorIndex = Math.floor(Math.abs(hashCode(comment.username)) % avatarColors.length);
+                const firstLetter = comment.username.charAt(0).toUpperCase();
+                
+                usernameElement.innerHTML = `
+                    <div class="w-8 h-8 rounded-full ${avatarColors[colorIndex]} flex items-center justify-center text-white font-medium mr-2">
+                        ${firstLetter}
+                    </div>
+                    <span>${comment.username}</span>
+                `;
+                
+                const textElement = document.createElement('div');
+                textElement.className = 'text-gray-700 mb-1 whitespace-pre-wrap';
+                textElement.textContent = comment.text;
+                
+                const sentimentElement = document.createElement('div');
+                sentimentElement.className = 'text-xs font-medium flex items-center';
+                
+                let sentimentText = 'Neutral';
+                let sentimentIcon = '😐';
+                let sentimentColor = 'text-gray-500';
+                
+                if (comment.sentiment === 'positive') {
+                    sentimentText = 'Positive';
+                    sentimentIcon = '😊';
+                    sentimentColor = 'text-green-500';
+                } else if (comment.sentiment === 'negative') {
+                    sentimentText = 'Negative';
+                    sentimentIcon = '😠';
+                    sentimentColor = 'text-red-500';
+                }
+                
+                sentimentElement.innerHTML = `
+                    <span class="${sentimentColor} mr-1">${sentimentText}</span>
+                    <span class="text-xs">${sentimentIcon}</span>
+                `;
+                
+                commentElement.appendChild(usernameElement);
+                commentElement.appendChild(textElement);
+                commentElement.appendChild(sentimentElement);
+                commentContainer.appendChild(commentElement);
+            });
+        }
+        
+        // Helper function to get sentiment class
+        function getSentimentClass(sentiment) {
+            switch(sentiment) {
+                case 'positive': return 'sentiment-positive';
+                case 'negative': return 'sentiment-negative';
+                default: return 'sentiment-neutral';
+            }
+        }
+        
+        // Export results function
+        function exportResults() {
+            if (!commentsData.length) {
+                alert('No data to export');
+                return;
+            }
+            
+            const data = {
+                meta: {
+                    totalComments: commentsData.length,
+                    positiveComments: commentsData.filter(c => c.sentiment === 'positive').length,
+                    negativeComments: commentsData.filter(c => c.sentiment === 'negative').length,
+                    neutralComments: commentsData.filter(c => c.sentiment === 'neutral').length,
+                    generatedAt: new Date().toISOString()
+                },
+                comments: commentsData
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `instagram_sentiment_analysis_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+        
+        // Helper function to hash string for color selection
+        function hashCode(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                const char = str.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash |= 0; // Convert to 32bit integer
+            }
+            return hash;
+        }
+    </script>
+</body>
+</html>
+
